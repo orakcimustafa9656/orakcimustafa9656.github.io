@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kur Farkı Hesaplama | Mustafa Orakcı</title>
+  <meta name="description" content="USD veya EUR döviz bakiyesi için kullanılan kur ile cari TL bakiyesi arasındaki kur farkını hesaplayın.">
+  <link rel="canonical" href="https://orakcimustafa9656.github.io/araclar/kur-farki/">
+  <link rel="stylesheet" href="../style.css">
+  <script defer src="../modul-ortak.js"></script>
+  <script defer src="hesap.js"></script>
+</head>
+<body>
+  <nav class="nav"><div class="container nav-inner"><a class="brand" href="../../">Mustafa Orakcı · SMMM</a><div class="nav-links"><a href="../../">Ana Sayfa</a></div></div></nav>
+  <main class="container main">
+    <div class="eyebrow">Hesaplama Araçları · Muhasebe</div><h1>Kur Farkı Hesaplama</h1>
+    <p class="intro">Döviz bakiyesinin seçilen kurla TL karşılığını bulun ve mevcut TL bakiyesiyle farkını hesaplayın.</p>
+    <div class="layout">
+      <section class="card"><h2>İşlem bilgileri</h2><div class="fields">
+        <div class="field"><label for="currency">Döviz cinsi</label><select id="currency"><option>USD</option><option>EUR</option></select></div>
+        <div class="field"><label for="transaction-date">İşlem tarihi</label><input id="transaction-date" type="date"></div>
+        <div class="field"><label for="rate-date">Kur tarihi</label><input id="rate-date" type="date"></div>
+        <div class="field"><label for="rate-type">Kur türü</label><select id="rate-type"><option value="tcmb-buy">TCMB döviz alış (manuel giriş)</option><option value="manual">Elle belirlenen kur</option></select></div>
+        <div class="field"><label for="balance">Döviz bakiyesi</label><input id="balance" inputmode="decimal" value="1.000,00" autocomplete="off"></div>
+        <div class="field"><label for="rate">Döviz kuru (₺)</label><input id="rate" inputmode="decimal" value="32,50"></div>
+        <div class="field full"><label for="current-tl">Mevcut cari TL bakiyesi (₺)</label><input id="current-tl" inputmode="decimal" value="33.000,00"></div>
+        <div class="field full"><label for="description">Firma / işlem açıklaması (isteğe bağlı)</label><input id="description" maxlength="200"></div>
+      </div><div id="error" class="error" role="status"></div>
+        <p class="hint">Kaynak modül TCMB ForexBuying (döviz alış) kurunu kullanır. Bu statik sayfa TCMB’den otomatik veri çekmez; kuru manuel girin. Hafta sonu ve resmî tatillerde gösterge kuru yayımlanmadığından uygun kur tarihini ve türünü kontrol edin.</p>
+      </section>
+      <section class="card results" aria-live="polite"><h2>Kur farkı sonucu</h2>
+        <div class="result"><span>Kullanılan kur</span><strong id="used-rate">—</strong></div>
+        <div class="result"><span>Döviz bakiyesinin TL karşılığı</span><strong id="calculated-tl">—</strong></div>
+        <div class="result"><span>Mevcut cari TL bakiyesi</span><strong id="shown-current-tl">—</strong></div>
+        <div class="result"><span>Kur farkı (cari TL − hesaplanan TL)</span><strong id="difference">—</strong></div>
+        <p class="note" id="difference-note">Alıcı/satıcı durumuna göre kur farkı gelir veya gider olabilir.</p>
+        <button class="btn btn-primary" id="download" type="button" disabled>CSV indir</button>
+      </section>
+    </div>
+  </main>
+  <footer class="container footer"><a class="back" href="https://orakcimustafa9656.github.io/araclar/">← Tüm hesaplama araçları</a></footer>
+  <style>.hint{margin-top:14px}.btn{font:inherit;cursor:pointer;margin-top:12px}.btn:disabled{opacity:.5;cursor:not-allowed}</style>
+  <script>
+    (function(){const $=id=>document.getElementById(id);let result=null;const today=new Date(),utcToday=new Date(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())).toISOString().slice(0,10);$('transaction-date').value=utcToday;$('rate-date').value=utcToday;
+      function render(){result=null;$('error').textContent='';$('download').disabled=true;try{const transaction=MFTTools.parseDate($('transaction-date').value),rateDate=MFTTools.parseDate($('rate-date').value);if(!transaction||!rateDate)throw Error('İşlem ve kur tarihlerini geçerli biçimde girin.');const amount=MFTTools.parseNumber($('balance').value),rate=MFTTools.parseNumber($('rate').value),tl=MFTTools.parseNumber($('current-tl').value);result=calculateExchangeDifference($('currency').value,amount,rate,tl);const rateText=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:6}).format(result.rate);$('used-rate').textContent=`${$('currency').value} ${rateText} · ${$('rate-type').selectedOptions[0].textContent}`;$('calculated-tl').textContent=MFTTools.formatMoney(result.calculatedTL);$('shown-current-tl').textContent=MFTTools.formatMoney(result.currentTL);$('difference').textContent=MFTTools.formatMoney(result.difference);$('difference-note').textContent=`İşlem tarihi: ${MFTTools.dateText(transaction)} · Kur tarihi: ${MFTTools.dateText(rateDate)}. Alıcı/satıcı durumuna göre kur farkı gelir veya gider olabilir.`;$('download').disabled=false}catch(e){$('error').textContent=e.message;$('used-rate').textContent='—';$('calculated-tl').textContent='—';$('shown-current-tl').textContent='—';$('difference').textContent='—'}}
+      document.querySelectorAll('#currency,#transaction-date,#rate-date,#rate-type,#balance,#rate,#current-tl,#description').forEach(el=>el.addEventListener('input',render));$('download').addEventListener('click',()=>{if(!result)return;MFTTools.csvDownload('kur-farki.csv',[['İşlem tarihi','Kur tarihi','Döviz','Kur türü','Döviz bakiyesi','Kur','Cari TL bakiyesi','Hesaplanan TL','Kur farkı','Açıklama'],[$('transaction-date').value,$('rate-date').value,result.currency,$('rate-type').selectedOptions[0].textContent,result.balance,MFTTools.formatNumber(result.rate,6),result.currentTL,result.calculatedTL,result.difference,$('description').value]])});render()})();
+  </script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sigorta Poliçesi Gider Dağılımı | Mustafa Orakcı</title>
+  <meta name="description" content="Sigorta poliçesi giderlerini gün esasına göre takvim yıllarına ve aylara dağıtın.">
+  <link rel="canonical" href="https://orakcimustafa9656.github.io/araclar/sigorta-police/">
+  <link rel="stylesheet" href="../style.css">
+  <script defer src="../modul-ortak.js"></script>
+  <script defer src="hesap.js"></script>
+</head>
+<body>
+  <nav class="nav"><div class="container nav-inner"><a class="brand" href="../../">Mustafa Orakcı · SMMM</a><div class="nav-links"><a href="../../">Ana Sayfa</a></div></div></nav>
+  <main class="container main">
+    <div class="eyebrow">Hesaplama Araçları · Muhasebe</div>
+    <h1>Sigorta Poliçesi Gider Dağılımı</h1>
+    <p class="intro">Poliçe giderini başlangıç ve bitiş günleri dahil olacak şekilde, gün esasına göre yıllara ve aylara dağıtın. Tarihler saat diliminden bağımsız takvim günleri olarak hesaplanır.</p>
+    <div class="layout">
+      <section class="card"><h2>Poliçe bilgileri</h2><div class="fields">
+        <div class="field"><label for="start">Poliçe başlangıç tarihi</label><input id="start" type="date" value="2025-01-01"></div>
+        <div class="field"><label for="end">Poliçe bitiş tarihi</label><input id="end" type="date" value="2025-12-31"></div>
+        <div class="field full"><label for="amount">Toplam poliçe tutarı (₺)</label><input id="amount" inputmode="decimal" value="1.000,00" autocomplete="off"></div>
+      </div><div id="error" class="error" role="status"></div></section>
+      <section class="card results" aria-live="polite"><h2>Poliçe özeti</h2>
+        <div class="result"><span>Poliçe dönemi</span><strong id="period">—</strong></div>
+        <div class="result"><span>Toplam poliçe günü (iki tarih dahil)</span><strong id="total-days">—</strong></div>
+        <div class="result"><span>Günlük dağıtım tutarı</span><strong id="daily">—</strong></div>
+        <div class="result"><span>Yıllık toplam dağıtım</span><strong id="total">—</strong></div>
+        <p class="note">Yıllık tutarlar kaynak koddaki gibi kuruşa, yarım kuruşlarda sıfırdan uzağa yuvarlanır. Son yıl önceki yıllardan kalan tutarı alır.</p>
+      </section>
+    </div>
+    <section class="card" style="margin-top:20px;overflow-x:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap"><h2 style="margin:0">Yıllara göre dağılım</h2><button class="btn btn-primary" id="download" type="button" disabled>CSV indir</button></div><table style="width:100%;border-collapse:collapse;margin-top:16px;min-width:560px"><thead><tr><th scope="col">Takvim yılı</th><th scope="col">Poliçe günü</th><th scope="col">Günlük dağıtım</th><th scope="col">Yıllık gider</th></tr></thead><tbody id="year-rows"></tbody></table></section>
+    <section class="card" style="margin-top:20px;overflow-x:auto"><h2>Aylara göre dağılım</h2><table style="width:100%;border-collapse:collapse;min-width:560px"><thead><tr><th scope="col">Dönem</th><th scope="col">Gün sayısı</th><th scope="col">Günlük dağıtım</th><th scope="col">Aylık gider</th></tr></thead><tbody id="month-rows"></tbody></table></section>
+  </main>
+  <footer class="container footer"><a class="back" href="https://orakcimustafa9656.github.io/araclar/">← Tüm hesaplama araçları</a></footer>
+  <style>
+    table th,table td{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line)}table th{font-size:13px;color:var(--muted);font-weight:650}table td:last-child,table th:last-child{text-align:right}.btn{font:inherit;cursor:pointer}.btn:disabled{opacity:.5;cursor:not-allowed}
+  </style>
+  <script>
+    (function(){
+      const $=id=>document.getElementById(id), trInt=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:0});
+      let current=null;
+      function row(cells){const tr=document.createElement('tr');cells.forEach(text=>{const td=document.createElement('td');td.textContent=text;tr.appendChild(td)});return tr}
+      function render(){ $('error').textContent=''; $('year-rows').replaceChildren(); $('month-rows').replaceChildren(); $('download').disabled=true;
+        try {
+          const amount=MFTTools.parseNumber($('amount').value), data=calculateInsurance($('start').value,$('end').value,amount);current=data;
+          $('period').textContent=`${MFTTools.dateText(data.start)} – ${MFTTools.dateText(data.end)}`;
+          $('total-days').textContent=trInt.format(data.totalDays);$('daily').textContent=MFTTools.formatMoney(data.dailyAmount);$('total').textContent=MFTTools.formatMoney(data.years.reduce((s,y)=>s+y.amount,0));
+          data.years.forEach(year=>{$('year-rows').appendChild(row([String(year.year),trInt.format(year.days),MFTTools.formatMoney(data.dailyAmount),MFTTools.formatMoney(year.amount)]));year.months.forEach(month=>$('month-rows').appendChild(row([`${month.label} ${year.year}`,trInt.format(month.days),MFTTools.formatMoney(data.dailyAmount),MFTTools.formatMoney(month.amount)])))});
+          $('download').disabled=false;
+        } catch(e){current=null;$('period').textContent='—';$('total-days').textContent='—';$('daily').textContent='—';$('total').textContent='—';$('error').textContent=e.message}
+      }
+      document.querySelectorAll('#start,#end,#amount').forEach(el=>el.addEventListener('input',render));render();
+      $('download').addEventListener('click',()=>{if(!current)return;const rows=[['Tür','Dönem','Poliçe günü','Günlük dağıtım','Gider tutarı']];current.years.forEach(y=>{rows.push(['Yıllık',y.year,y.days,MFTTools.formatNumber(current.dailyAmount),MFTTools.formatNumber(y.amount)]);y.months.forEach(m=>rows.push(['Aylık',`${m.label} ${y.year}`,m.days,MFTTools.formatNumber(current.dailyAmount),MFTTools.formatNumber(m.amount)]))});MFTTools.csvDownload('sigorta-police-gider-dagilimi.csv',rows)});
+    })();
+  </script>
+</body>
+</html>
