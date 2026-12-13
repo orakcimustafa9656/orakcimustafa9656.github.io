@@ -26,19 +26,27 @@
   function dateStamp(year, month, day) { const date = new Date(0); date.setUTCHours(0, 0, 0, 0); date.setUTCFullYear(year, month - 1, day); return date.getTime(); }
   function formatNumber(value, digits = 2) { return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value); }
   function formatMoney(value) { return `${formatNumber(value)} ₺`; }
-  function roundAway(value, digits = 2) {
+  function roundBinary(value, digits, midpointMode) {
+    if (!Number.isFinite(value) || value === 0) return value;
     const factor = 10 ** digits;
-    const magnitude = Math.abs(value) * factor;
-    const rounded = Math.floor(magnitude + 0.50000000001) / factor;
-    return Math.sign(value) * rounded;
+    if (!Number.isSafeInteger(factor)) throw new RangeError('Yuvarlama basamağı desteklenmiyor.');
+    const buffer = new ArrayBuffer(8), view = new DataView(buffer);
+    view.setFloat64(0, Math.abs(value));
+    const bits = view.getBigUint64(0);
+    const exponentBits = Number((bits >> 52n) & 0x7ffn);
+    const fraction = bits & 0xfffffffffffffn;
+    const significand = exponentBits === 0 ? fraction : (1n << 52n) | fraction;
+    const exponent = exponentBits === 0 ? -1074 : exponentBits - 1075;
+    let numerator = significand * BigInt(factor), denominator = 1n;
+    if (exponent >= 0) numerator <<= BigInt(exponent);
+    else denominator <<= BigInt(-exponent);
+    let integer = numerator / denominator;
+    const remainder = numerator % denominator, comparison = remainder * 2n - denominator;
+    if (comparison > 0 || (comparison === 0 && (midpointMode === 'away' || integer % 2n !== 0n))) integer++;
+    return Math.sign(value) * Number(integer) / factor;
   }
-  function roundEven(value, digits = 2) {
-    const factor = 10 ** digits, scaled = Math.abs(value) * factor;
-    const lower = Math.floor(scaled), fraction = scaled - lower;
-    const tie = Math.abs(fraction - 0.5) < 1e-9;
-    const integer = tie ? (lower % 2 === 0 ? lower : lower + 1) : Math.floor(scaled + 0.5);
-    return Math.sign(value) * integer / factor;
-  }
+  function roundAway(value, digits = 2) { return roundBinary(value, digits, 'away'); }
+  function roundEven(value, digits = 2) { return roundBinary(value, digits, 'even'); }
   function csvDownload(filename, rows) {
     const quote = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const content = '\ufeff' + rows.map(row => row.map(quote).join(';')).join('\r\n');
